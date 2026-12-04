@@ -1,807 +1,237 @@
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_squared_error, r2_score
 
-
-# ==================================================
-# 1. DATASET
-# ==================================================
-
+# 1. Import the Excel dataset
 def create_dataset():
+    df = pd.read_excel("champions_league.xlsx")
 
-    data = {
-        "Team": [
-            "Manchester City",
-            "Real Madrid",
-            "Barcelona",
-            "Bayern Munich",
-            "Arsenal",
-            "Inter Milan",
-            "Milan",
-            "Celtic"
-        ],
-
-        "Matches": [10, 13, 10, 12, 10, 8, 6, 6],
-
-        "Shots on Target": [85, 74, 56, 52, 43, 38, 29, 22],
-
-        "Goals": [28, 28, 20, 21, 19, 10, 5, 5]
-    }
-
-    df = pd.DataFrame(data)
-
-    # Calculate shots and goals per match
-    df["X"] = df["Shots on Target"] / df["Matches"]
+    df["X"] = df["Shots"] / df["Matches"]
     df["Y"] = df["Goals"] / df["Matches"]
 
     return df
 
 
-# ==================================================
-# 2. MEAN, VARIANCE, COVARIANCE AND CORRELATION
-# ==================================================
-
-def calculate_statistics(df, x, y):
-
+# 2. Statistical calculations
+def calculate_statistics(x, y):
     mean_x = np.mean(x)
     mean_y = np.mean(y)
 
-    variance_x = np.var(x)
-    variance_y = np.var(y)
+    dx = x - mean_x
+    dy = y - mean_y
 
-    covariance = np.mean(
-        (x - mean_x) * (y - mean_y)
-    )
+    variance = np.mean(dx ** 2)
+    covariance = np.mean(dx * dy)
 
-    correlation = np.corrcoef(x, y)[0, 1]
-
-    # Intermediate calculations
-    df["X - Mean X"] = x - mean_x
-    df["Y - Mean Y"] = y - mean_y
-
-    df["(X - Mean X)^2"] = (x - mean_x) ** 2
-    df["(Y - Mean Y)^2"] = (y - mean_y) ** 2
-
-    df["Covariance Terms"] = (
-        (x - mean_x) * (y - mean_y)
-    )
-
-    print("\n========== STATISTICS ==========")
-
+    print("\n===== STATISTICAL CALCULATIONS =====")
     print(f"Mean X: {mean_x:.6f}")
     print(f"Mean Y: {mean_y:.6f}")
-
-    print(f"Variance X: {variance_x:.6f}")
-    print(f"Variance Y: {variance_y:.6f}")
-
+    print(f"Variance: {variance:.6f}")
     print(f"Covariance: {covariance:.6f}")
-    print(f"Correlation: {correlation:.6f}")
 
-    print("\nStatistical Calculation Table:")
-
-    print(df[[
-        "Team",
-        "X - Mean X",
-        "Y - Mean Y",
-        "(X - Mean X)^2",
-        "(Y - Mean Y)^2",
-        "Covariance Terms"
-    ]].to_string(index=False))
-
-    return mean_x, mean_y, variance_x, covariance
+    return mean_x, mean_y, variance, covariance
 
 
-# ==================================================
-# 3. LINEAR REGRESSION WITHOUT BIAS
-# ==================================================
+# 3. Regression without bias
+def without_bias(x, y):
+    w = np.sum(x * y) / np.sum(x ** 2)
 
-def regression_without_bias(df, x, y):
-
-    df["X^2"] = x ** 2
-    df["XY"] = x * y
-
-    sum_x_squared = np.sum(x ** 2)
-    sum_xy = np.sum(x * y)
-
-    w = sum_xy / sum_x_squared
-
-    print("\n========== WITHOUT BIAS ==========")
-
-    print(df[[
-        "Team", "X", "Y", "X^2", "XY"
-    ]].to_string(index=False))
-
-    print(f"\nSum X^2: {sum_x_squared:.6f}")
-    print(f"Sum XY: {sum_xy:.6f}")
-
+    print("\n===== WITHOUT BIAS =====")
     print(f"Weight: {w:.6f}")
-    print("Bias: 0")
-
-    print(f"Equation: Y_hat = {w:.6f}X")
 
     return w
 
 
-# ==================================================
-# 4. LINEAR REGRESSION WITH BIAS
-# ==================================================
-
-def regression_with_bias(
-        mean_x, mean_y, variance_x, covariance):
-
-    w = covariance / variance_x
-
+# 4. Regression with bias
+def with_bias(mean_x, mean_y, variance, covariance):
+    w = covariance / variance
     b = mean_y - w * mean_x
 
-    print("\n========== WITH BIAS ==========")
-
+    print("\n===== WITH BIAS =====")
     print(f"Weight: {w:.6f}")
     print(f"Bias: {b:.6f}")
-
-    print(f"Equation: Y_hat = {w:.6f}X {b:+.6f}")
 
     return w, b
 
 
-# ==================================================
-# 5. PREDICTION FUNCTION
-# ==================================================
-
+# 5. Prediction
 def predict(x, w, b=0):
-
     return w * x + b
 
 
-# ==================================================
-# 6. LOSS FUNCTION (MSE)
-# ==================================================
-
-def calculate_loss(y, y_pred):
-
-    return np.mean((y_pred - y) ** 2)
+# 6. Mean squared error
+def calculate_mse(y, predicted):
+    error = predicted - y
+    squared_error = error ** 2
+    return np.mean(squared_error)
 
 
-# ==================================================
-# 7. PREDICTIONS, ERRORS AND EVALUATION
-# ==================================================
-
-def evaluate_model(df, x, y, w, b, model_name):
-
-    # Calculate predictions
-    y_pred = predict(x, w, b)
-
-    # Calculate errors
-    errors = y_pred - y
-
-    # Calculate squared errors
-    squared_errors = errors ** 2
-
-    # Sum of Squared Errors
-    sse = np.sum(squared_errors)
-
-    # Mean Squared Error
-    mse = calculate_loss(y, y_pred)
-
-    # Total Sum of Squares
-    sst = np.sum((y - np.mean(y)) ** 2)
-
-    # Coefficient of Determination
-    r2 = 1 - (sse / sst)
-
-    # Root Mean Squared Error
-    rmse = np.sqrt(mse)
+# 7. Predictions and errors
+def evaluate_model(df, x, y, w, b, name):
+    predicted = predict(x, w, b)
+    error = predicted - y
+    squared_error = error ** 2
 
     results = pd.DataFrame({
-        "Team": df["Team"],
-        "Actual Y": y,
-        "Predicted Y": y_pred,
-        "Error": errors,
-        "Squared Error": squared_errors
+        "Club": df["Team"],
+        "Actual": y,
+        "Predicted": predicted,
+        "Error": error,
+        "Squared Error": squared_error
     })
 
-    print(f"\n========== {model_name} ==========")
+    mse = np.mean(squared_error)
 
-    print(results.to_string(index=False))
+    print(f"\n===== {name} =====")
+    print(results.round(6).to_string(index=False))
+    print(f"\nMSE: {mse:.6f}")
 
-    print(f"\nSSE: {sse:.6f}")
-    print(f"MSE (Loss): {mse:.6f}")
-    print(f"SST: {sst:.6f}")
-
-    print(f"R Squared: {r2:.6f}")
-    print(f"R Squared Percentage: {r2 * 100:.2f}%")
-
-    print(f"RMSE: {rmse:.6f}")
-
-    return {
-        "Weight": w,
-        "Bias": b,
-        "SSE": sse,
-        "MSE": mse,
-        "SST": sst,
-        "R2": r2,
-        "RMSE": rmse
-    }
+    return mse
 
 
-# ==================================================
-# 8. FIRST AND SECOND DERIVATIVES
-# ==================================================
-
-def calculate_derivatives(x, y):
-
+# 8. Gradient descent
+def gradient_descent(x, y, alpha=0.01, epochs=10000):
+    w = 0.0
+    b = 0.0
     n = len(x)
 
-    sum_x_squared = np.sum(x ** 2)
-    sum_xy = np.sum(x * y)
-    sum_y_squared = np.sum(y ** 2)
+    initial_prediction = predict(x, w, b)
+    initial_mse = calculate_mse(y, initial_prediction)
 
-    # Loss function: L(w) = Aw^2 + Bw + C
-    A = sum_x_squared / n
-    B = -2 * sum_xy / n
-    C = sum_y_squared / n
+    history = [initial_mse]
 
-    # First derivative: 2Aw + B
-    first_derivative_coefficient = 2 * A
+    print("\n===== GRADIENT DESCENT =====")
+    print(f"Learning rate: {alpha}")
+    print(f"Initial weight: {w}")
+    print(f"Initial bias: {b}")
+    print(f"Initial MSE: {initial_mse:.6f}")
 
-    # Second derivative: 2A
-    second_derivative = 2 * A
+    for epoch in range(1, epochs + 1):
 
-    # Find optimal weight
-    optimal_w = -B / (2 * A)
-
-    print("\n========== DERIVATIVES ==========")
-
-    print(f"Sum X^2: {sum_x_squared:.6f}")
-    print(f"Sum XY: {sum_xy:.6f}")
-    print(f"Sum Y^2: {sum_y_squared:.6f}")
-
-    print("\nLoss Function:")
-
-    print(
-        f"L(w) = {A:.6f}w^2 "
-        f"{B:+.6f}w + {C:.6f}"
-    )
-
-    print("\nFirst Derivative:")
-
-    print(
-        f"dL/dw = {first_derivative_coefficient:.6f}w "
-        f"{B:+.6f}"
-    )
-
-    print("\nSecond Derivative:")
-
-    print(f"d2L/dw2 = {second_derivative:.6f}")
-
-    print(f"\nOptimal Weight: {optimal_w:.6f}")
-
-    if second_derivative > 0:
-        print("The loss function has a minimum.")
-
-    return A, B, C
-
-
-# ==================================================
-# 9. PARTIAL DERIVATIVES AND GRADIENTS
-# ==================================================
-
-def calculate_gradients(x, y, w, b):
-
-    y_pred = predict(x, w, b)
-
-    errors = y_pred - y
-
-    # Partial derivative with respect to weight
-    dw = 2 * np.mean(x * errors)
-
-    # Partial derivative with respect to bias
-    db = 2 * np.mean(errors)
-
-    return dw, db
-
-
-# ==================================================
-# 10. INITIAL LOSS AND GRADIENTS
-# ==================================================
-
-def initial_calculations(df, x, y):
-
-    # Initialize weight and bias
-    w = 0.0
-    b = 0.0
-
-    y_pred = predict(x, w, b)
-
-    errors = y_pred - y
-
-    loss = calculate_loss(y, y_pred)
-
-    dw, db = calculate_gradients(x, y, w, b)
-
-    results = pd.DataFrame({
-        "Team": df["Team"],
-        "Initial Prediction": y_pred,
-        "Error": errors,
-        "Squared Error": errors ** 2,
-        "X * Error": x * errors
-    })
-
-    print("\n========== INITIAL MODEL ==========")
-
-    print(results.to_string(index=False))
-
-    print(f"\nInitial Weight: {w}")
-    print(f"Initial Bias: {b}")
-
-    print(f"Initial Loss: {loss:.6f}")
-
-    print(f"Gradient of Weight: {dw:.6f}")
-    print(f"Gradient of Bias: {db:.6f}")
-
-    print(f"Gradient Vector: [{dw:.6f}, {db:.6f}]")
-
-
-# ==================================================
-# 11. GRADIENT DESCENT
-# ==================================================
-
-def gradient_descent(x, y, alpha, iterations):
-
-    # Initialize weight and bias
-    w = 0.0
-    b = 0.0
-
-    # Store initial loss
-    loss_history = [
-        calculate_loss(y, predict(x, w, b))
-    ]
-
-    training_results = []
-
-    selected_iterations = [
-        0, 1, 2, 10, 100, 1000, iterations
-    ]
-
-    training_results.append({
-        "Iteration": 0,
-        "Weight": w,
-        "Bias": b,
-        "Loss": loss_history[0]
-    })
-
-    for i in range(1, iterations + 1):
+        # Calculate predictions and errors
+        predicted = predict(x, w, b)
+        error = predicted - y
 
         # Calculate gradients
-        dw, db = calculate_gradients(x, y, w, b)
+        dw = (2 / n) * np.sum(x * error)
+        db = (2 / n) * np.sum(error)
 
         # Update weight and bias
         w = w - alpha * dw
         b = b - alpha * db
 
-        # Calculate new predictions
-        y_pred = predict(x, w, b)
+        # Calculate the new loss
+        predicted = predict(x, w, b)
+        mse = calculate_mse(y, predicted)
 
-        # Calculate new loss
-        loss = calculate_loss(y, y_pred)
+        history.append(mse)
 
-        loss_history.append(loss)
+        if epoch in [1, 2, epochs]:
+            print(f"\nIteration {epoch}")
+            print(f"dw: {dw:.6f}")
+            print(f"db: {db:.6f}")
+            print(f"Weight: {w:.6f}")
+            print(f"Bias: {b:.6f}")
+            print(f"MSE: {mse:.6f}")
 
-        # Store selected iterations
-        if i in selected_iterations:
-
-            training_results.append({
-                "Iteration": i,
-                "Weight": w,
-                "Bias": b,
-                "Loss": loss
-            })
-
-    return w, b, loss_history, training_results
+    return w, b, history
 
 
-# ==================================================
-# 12. LEARNING RATE COMPARISON
-# ==================================================
+# 9. Draw the regression lines
+def plot_regression(x, y, w1, w2, b2):
+    line = np.linspace(0, max(x) + 0.5, 100)
 
-def compare_learning_rates(x, y):
+    plt.figure()
+    plt.scatter(x, y, label="Actual data")
 
-    alphas = [0.001, 0.01, 0.03]
-
-    iterations = 10000
-
-    histories = {}
-
-    final_results = []
-    first_iteration_results = []
-
-    print("\n========== GRADIENT DESCENT ==========")
-
-    for alpha in alphas:
-
-        w, b, history, training = gradient_descent(
-            x, y, alpha, iterations
-        )
-
-        histories[alpha] = history
-
-        print(f"\nLearning Rate: {alpha}")
-
-        training_df = pd.DataFrame(training)
-
-        print(training_df.to_string(index=False))
-
-        first_iteration_results.append({
-            "Alpha": alpha,
-            "Weight": training[1]["Weight"],
-            "Bias": training[1]["Bias"],
-            "Loss": training[1]["Loss"]
-        })
-
-        final_results.append({
-            "Alpha": alpha,
-            "Weight": w,
-            "Bias": b,
-            "Final Loss": history[-1]
-        })
-
-    print("\n========== FIRST ITERATION ==========")
-
-    print(
-        pd.DataFrame(first_iteration_results)
-        .to_string(index=False)
-    )
-
-    print("\n========== AFTER 10000 ITERATIONS ==========")
-
-    print(
-        pd.DataFrame(final_results)
-        .to_string(index=False)
-    )
-
-    return histories
-
-
-# ==================================================
-# 13. SCIKIT-LEARN AND NUMPY VERIFICATION
-# ==================================================
-
-def verify_results(x, y):
-
-    # Reshape X for Scikit-learn
-    x_reshaped = x.reshape(-1, 1)
-
-    print("\n========== LIBRARY VERIFICATION ==========")
-
-    for fit_intercept in [False, True]:
-
-        model = LinearRegression(
-            fit_intercept=fit_intercept
-        )
-
-        # Train the model
-        model.fit(x_reshaped, y)
-
-        # Calculate predictions
-        y_pred = model.predict(x_reshaped)
-
-        # Evaluate the model
-        mse = mean_squared_error(y, y_pred)
-        r2 = r2_score(y, y_pred)
-        rmse = np.sqrt(mse)
-
-        if fit_intercept:
-            print("\nScikit-learn: With Bias")
-        else:
-            print("\nScikit-learn: Without Bias")
-
-        print(f"Weight: {model.coef_[0]:.6f}")
-        print(f"Bias: {model.intercept_:.6f}")
-
-        print(f"MSE: {mse:.6f}")
-        print(f"R Squared: {r2:.6f}")
-        print(f"RMSE: {rmse:.6f}")
-
-    # NumPy verification
-    w, b = np.polyfit(x, y, 1)
-
-    print("\nNumPy Verification:")
-
-    print(f"Weight: {w:.6f}")
-    print(f"Bias: {b:.6f}")
-
-
-# ==================================================
-# 14. REGRESSION GRAPH
-# ==================================================
-
-def plot_regression(df, x, y, w1, w2, b2):
-
-    x_line = np.linspace(0, max(x) + 1, 100)
-
-    plt.figure(figsize=(10, 6))
-
-    # Actual data
-    plt.scatter(
-        x, y,
-        color="royalblue",
-        s=70,
-        label="Actual Teams"
-    )
-
-    # Regression without bias
     plt.plot(
-        x_line,
-        predict(x_line, w1),
-        color="orange",
-        linestyle="--",
-        label="Without Bias"
+        line, predict(line, w1),
+        "--", label="Without bias"
     )
 
-    # Regression with bias
     plt.plot(
-        x_line,
-        predict(x_line, w2, b2),
-        color="green",
-        label="With Bias"
+        line, predict(line, w2, b2),
+        label="With bias"
     )
 
-    # Display team names
-    for i, team in enumerate(df["Team"]):
-
-        plt.annotate(
-            team,
-            (x[i], y[i]),
-            xytext=(5, 5),
-            textcoords="offset points",
-            fontsize=8
-        )
-
-    plt.title(
-        "Champions League 2023/2024 - Linear Regression"
-    )
-
-    plt.xlabel("Shots on Target per Match")
-    plt.ylabel("Goals per Match")
-
+    plt.xlabel("Shots on target per match")
+    plt.ylabel("Goals per match")
+    plt.title("Regression Lines")
     plt.legend()
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-
-    plt.savefig("regression_graph.png", dpi=200)
+    plt.grid()
+    plt.show()
 
 
-# ==================================================
-# 15. LOSS FUNCTION GRAPH
-# ==================================================
-
-def plot_loss_function(A, B, C):
-
-    weights = np.linspace(0, 0.65, 200)
-
-    losses = A * weights ** 2 + B * weights + C
-
-    optimal_w = -B / (2 * A)
-
-    minimum_loss = (
-        A * optimal_w ** 2 + B * optimal_w + C
-    )
-
-    plt.figure(figsize=(9, 5))
-
-    plt.plot(
-        weights,
-        losses,
-        color="royalblue",
-        label="Loss Function"
-    )
-
-    plt.scatter(
-        optimal_w,
-        minimum_loss,
-        color="red",
-        s=90,
-        label="Minimum Loss"
-    )
-
-    plt.title("Loss Function Without Bias")
-
-    plt.xlabel("Weight (w)")
-    plt.ylabel("Loss (MSE)")
-
-    plt.legend()
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-
-    plt.savefig("loss_function.png", dpi=200)
-
-
-# ==================================================
-# 16. GRADIENT DESCENT GRAPH
-# ==================================================
-
-def plot_gradient_descent(histories):
-
-    plt.figure(figsize=(10, 6))
-
-    for alpha, history in histories.items():
-
-        plt.plot(
-            range(len(history)),
-            history,
-            label=f"Alpha = {alpha}"
-        )
-
-    plt.title(
-        "Gradient Descent - Learning Rate Comparison"
-    )
-
+# 10. Draw the gradient descent graph
+def plot_loss(history):
+    plt.figure()
+    plt.plot(history)
+    plt.xscale("symlog")
     plt.xlabel("Iterations")
-    plt.ylabel("Loss (MSE)")
-
-    plt.xscale("symlog", linthresh=1)
-
-    plt.legend()
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-
-    plt.savefig("gradient_descent.png", dpi=200)
+    plt.ylabel("MSE")
+    plt.title("Gradient Descent - Learning Rate 0.01")
+    plt.grid()
+    plt.show()
 
 
-# ==================================================
-# 17. MODEL COMPARISON GRAPH
-# ==================================================
+# 11. Compare both models
+def compare_models(mse1, mse2):
+    print("\n===== MODEL COMPARISON =====")
+    print(f"Without bias MSE: {mse1:.6f}")
+    print(f"With bias MSE: {mse2:.6f}")
 
-def plot_model_comparison(model1, model2):
+    if mse2 < mse1:
+        print("The model with bias fits the data better.")
+    elif mse1 < mse2:
+        print("The model without bias fits the data better.")
+    else:
+        print("Both models have the same MSE.")
 
-    names = ["Without Bias", "With Bias"]
-
-    losses = [
-        model1["MSE"],
-        model2["MSE"]
-    ]
-
-    plt.figure(figsize=(7, 5))
-
+    plt.figure()
     bars = plt.bar(
-        names,
-        losses,
-        color=["orange", "green"]
+        ["Without Bias", "With Bias"],
+        [mse1, mse2]
     )
-
-    for bar, loss in zip(bars, losses):
-
-        plt.text(
-            bar.get_x() + bar.get_width() / 2,
-            loss + 0.002,
-            f"{loss:.6f}",
-            ha="center"
-        )
-
-    plt.title("Model Performance Comparison")
-
-    plt.ylabel("Loss (MSE)")
-    plt.ylim(0, max(losses) * 1.2)
-
-    plt.tight_layout()
-
-    plt.savefig("model_comparison.png", dpi=200)
+    plt.bar_label(bars, fmt="%.6f")
+    plt.ylabel("MSE")
+    plt.title("Model Comparison")
+    plt.show()
 
 
-# ==================================================
-# 18. MAIN PROGRAM
-# ==================================================
-
+# 12. Main program
 def main():
-
-    pd.set_option(
-        "display.float_format", "{:.6f}".format
-    )
-
-    print("=" * 60)
-    print("UEFA CHAMPIONS LEAGUE 2023/2024")
-    print("PREDICTING GOALS USING LINEAR REGRESSION")
-    print("=" * 60)
-
-    # Step 1: Create dataset
     df = create_dataset()
 
-    print("\n========== DATASET ==========")
-
-    print(df.to_string(index=False))
+    print("===== CHAMPIONS LEAGUE DATASET =====")
+    print(df.round(6).to_string(index=False))
 
     x = df["X"].to_numpy()
     y = df["Y"].to_numpy()
 
-    print(f"\nNumber of Teams: {len(df)}")
-    print(f"Sum X: {np.sum(x):.6f}")
-    print(f"Sum Y: {np.sum(y):.6f}")
-
-    # Step 2: Statistical calculations
-    mean_x, mean_y, variance_x, covariance = (
-        calculate_statistics(df, x, y)
+    mean_x, mean_y, variance, covariance = (
+        calculate_statistics(x, y)
     )
 
-    # Step 3: Regression without bias
-    w1 = regression_without_bias(df, x, y)
+    w1 = without_bias(x, y)
 
-    # Step 4: Regression with bias
-    w2, b2 = regression_with_bias(
-        mean_x, mean_y, variance_x, covariance
+    w2, b2 = with_bias(
+        mean_x, mean_y, variance, covariance
     )
 
-    # Step 5: Evaluate both models
-    model1 = evaluate_model(
-        df, x, y, w1, 0,
-        "WITHOUT BIAS EVALUATION"
+    mse1 = evaluate_model(
+        df, x, y, w1, 0, "WITHOUT BIAS"
     )
 
-    model2 = evaluate_model(
-        df, x, y, w2, b2,
-        "WITH BIAS EVALUATION"
+    mse2 = evaluate_model(
+        df, x, y, w2, b2, "WITH BIAS"
     )
 
-    # Step 6: Compare models
-    comparison = pd.DataFrame({
-        "Without Bias": model1,
-        "With Bias": model2
-    })
+    w, b, history = gradient_descent(x, y)
 
-    print("\n========== FINAL MODEL COMPARISON ==========")
-
-    print(comparison)
-
-    # Step 7: First and second derivatives
-    A, B, C = calculate_derivatives(x, y)
-
-    # Step 8: Initial loss and gradients
-    initial_calculations(df, x, y)
-
-    # Step 9: Gradient descent and learning rates
-    histories = compare_learning_rates(x, y)
-
-    # Step 10: Verify using libraries
-    verify_results(x, y)
-
-    # Step 11: Generate graphs
-    plot_regression(df, x, y, w1, w2, b2)
-
-    plot_loss_function(A, B, C)
-
-    plot_gradient_descent(histories)
-
-    plot_model_comparison(model1, model2)
-
-    # Step 12: Conclusion
-    print("\n========== CONCLUSION ==========")
-
-    print("There is a positive relationship between")
-    print("shots on target and goals scored.")
-
-    print("\nThe model with bias has a lower training loss.")
-
-    print(
-        f"MSE Without Bias: {model1['MSE']:.6f}"
-    )
-
-    print(
-        f"MSE With Bias: {model2['MSE']:.6f}"
-    )
-
-    print(
-        f"R Squared With Bias: {model2['R2'] * 100:.2f}%"
-    )
-
-    print("\nResults are based on eight selected teams.")
-    print("The models have not been tested on unseen data.")
-
-    print("\nFour graphs have been saved as PNG files.")
-
-    # Display all graphs
-    plt.show()
+    compare_models(mse1, mse2)
+    plot_regression(x, y, w1, w2, b2)
+    plot_loss(history)
 
 
 if __name__ == "__main__":
